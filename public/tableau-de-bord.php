@@ -1,8 +1,26 @@
 <?php
 require_once __DIR__ . '/../src/Auth.php';
+require_once __DIR__ . '/../src/Statistiques.php';
+require_once __DIR__ . '/../src/RendezVousListe.php';
 
-// Si personne n'est connecté, renvoie vers login.php
 Auth::exigerConnexion();
+
+function e($valeur): string
+{
+    return htmlspecialchars((string) $valeur, ENT_QUOTES, 'UTF-8');
+}
+
+$aujourdhui = (new DateTime('today', new DateTimeZone('Africa/Kinshasa')))->format('Y-m-d');
+
+$nbPatients = Statistiques::nombrePatients();
+$nbMedecins = Statistiques::nombreMedecins();
+$nbAujourdhui = Statistiques::totalRendezVous($aujourdhui, $aujourdhui);
+$nbAttente  = Statistiques::enAttente();
+$recents    = RendezVousListe::recents(5);
+
+$classesBadge = ['En attente' => 'badge-en-attente', 'Confirmé' => 'badge-confirme', 'Reporté' => 'badge-reporte',
+                 'Annulé' => 'badge-annule', 'Terminé' => 'badge-termine'];
+$avatars = ['', 'avatar-2', 'avatar-3', 'avatar-4'];
 
 $titrePage  = 'Tableau de bord';
 $pageActive = 'tableau-de-bord';
@@ -18,7 +36,7 @@ require __DIR__ . '/../src/header.php';
             <section class="bienvenue-admin">
                 <div>
                     <span class="surtitre-admin">Espace administration</span>
-                    <h1>Bienvenue, Administrateur !</h1>
+                    <h1>Bienvenue, <?= e($_SESSION['utilisateur_login'] ?? 'Administrateur') ?> !</h1>
                     <p>
                         Voici un aperçu de l'activité de votre clinique.
                         Gérez vos patients, vos médecins et vos rendez-vous
@@ -51,7 +69,7 @@ require __DIR__ . '/../src/header.php';
                         </div>
 
                         <p class="indicateur-libelle">Patients enregistrés</p>
-                        <h3>128</h3>
+                        <h3><?= $nbPatients ?></h3>
                         <a href="patients.php">Voir les patients →</a>
                     </article>
 
@@ -59,11 +77,11 @@ require __DIR__ . '/../src/header.php';
                     <article class="carte-indicateur">
                         <div class="indicateur-haut">
                             <span class="indicateur-icone icone-medecins">✚</span>
-                            <span class="indicateur-evolution">Actifs</span>
+                            <span class="indicateur-evolution">Équipe</span>
                         </div>
 
                         <p class="indicateur-libelle">Médecins</p>
-                        <h3>12</h3>
+                        <h3><?= $nbMedecins ?></h3>
                         <a href="gestion-medecins.php">Voir les médecins →</a>
                     </article>
 
@@ -75,8 +93,8 @@ require __DIR__ . '/../src/header.php';
                         </div>
 
                         <p class="indicateur-libelle">Rendez-vous</p>
-                        <h3>18</h3>
-                        <a href="liste-rendez-vous.php">Voir les rendez-vous →</a>
+                        <h3><?= $nbAujourdhui ?></h3>
+                        <a href="liste-rendez-vous.php?f_date=<?= e($aujourdhui) ?>">Voir les rendez-vous →</a>
                     </article>
 
 
@@ -87,8 +105,8 @@ require __DIR__ . '/../src/header.php';
                         </div>
 
                         <p class="indicateur-libelle">Demandes en attente</p>
-                        <h3>05</h3>
-                        <a href="liste-rendez-vous.php">Consulter les demandes →</a>
+                        <h3><?= $nbAttente ?></h3>
+                        <a href="liste-rendez-vous.php?f_statut=En+attente">Consulter les demandes →</a>
                     </article>
 
                 </div>
@@ -102,7 +120,7 @@ require __DIR__ . '/../src/header.php';
                 <div class="titre-section-admin">
                     <div>
                         <h2>Rendez-vous récents</h2>
-                        <p>Les dernières demandes de consultation</p>
+                        <p>Les derniers rendez-vous enregistrés</p>
                     </div>
 
                     <a href="liste-rendez-vous.php" class="lien-section">
@@ -126,57 +144,25 @@ require __DIR__ . '/../src/header.php';
                             </thead>
 
                             <tbody>
-                                <tr>
-                                    <td>
-                                        <div class="patient-tableau">
-                                            <span class="avatar-patient">MK</span>
-                                            <span>Marie Kanku</span>
-                                        </div>
-                                    </td>
-                                    <td>Dr Jean Kabeya</td>
-                                    <td>12/11/2026</td>
-                                    <td>09:00</td>
-                                    <td><span class="badge badge-en-attente">En attente</span></td>
-                                </tr>
+                                <?php if (!$recents): ?>
+                                    <tr><td colspan="5">Aucun rendez-vous enregistré pour le moment.</td></tr>
+                                <?php endif; ?>
 
-                                <tr>
-                                    <td>
-                                        <div class="patient-tableau">
-                                            <span class="avatar-patient avatar-2">PL</span>
-                                            <span>Paul Lukusa</span>
-                                        </div>
-                                    </td>
-                                    <td>Dr Patrick Mbuyi</td>
-                                    <td>12/11/2026</td>
-                                    <td>10:00</td>
-                                    <td><span class="badge badge-confirme">Confirmé</span></td>
-                                </tr>
-
-                                <tr>
-                                    <td>
-                                        <div class="patient-tableau">
-                                            <span class="avatar-patient avatar-3">AN</span>
-                                            <span>Alice Nsimba</span>
-                                        </div>
-                                    </td>
-                                    <td>Dr Marie Ilunga</td>
-                                    <td>13/11/2026</td>
-                                    <td>08:00</td>
-                                    <td><span class="badge badge-confirme">Confirmé</span></td>
-                                </tr>
-
-                                <tr>
-                                    <td>
-                                        <div class="patient-tableau">
-                                            <span class="avatar-patient avatar-4">JM</span>
-                                            <span>Jean Mbuyi</span>
-                                        </div>
-                                    </td>
-                                    <td>Dr Sarah Nsimba</td>
-                                    <td>13/11/2026</td>
-                                    <td>11:00</td>
-                                    <td><span class="badge badge-en-attente">En attente</span></td>
-                                </tr>
+                                <?php foreach ($recents as $i => $r): ?>
+                                    <?php $initiales = mb_strtoupper(mb_substr($r['patient_prenom'], 0, 1) . mb_substr($r['patient_nom'], 0, 1)); ?>
+                                    <tr>
+                                        <td>
+                                            <div class="patient-tableau">
+                                                <span class="avatar-patient <?= $avatars[$i % count($avatars)] ?>"><?= e($initiales) ?></span>
+                                                <span><?= e($r['patient_prenom'] . ' ' . $r['patient_nom']) ?></span>
+                                            </div>
+                                        </td>
+                                        <td>Dr <?= e($r['medecin_prenom'] . ' ' . $r['medecin_nom']) ?></td>
+                                        <td><?= e(date('d/m/Y', strtotime($r['rdv_date']))) ?></td>
+                                        <td><?= e(substr($r['rdv_heure_debut'], 0, 5)) ?></td>
+                                        <td><span class="badge <?= $classesBadge[$r['rdv_statut']] ?>"><?= e($r['rdv_statut']) ?></span></td>
+                                    </tr>
+                                <?php endforeach; ?>
                             </tbody>
                         </table>
                     </div>
@@ -241,18 +227,6 @@ require __DIR__ . '/../src/header.php';
                 </div>
 
             </section>
-
-
-            <!-- Note informative -->
-            <div class="note-administration">
-                <span class="note-icone">ℹ</span>
-                <p>
-                    <strong>Espace administrateur :</strong>
-                    les informations affichées sur ce tableau de bord
-                    sont des données fictives utilisées pour la présentation
-                    du projet.
-                </p>
-            </div>
 
         </div>
 
