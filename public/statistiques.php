@@ -1,8 +1,47 @@
 <?php
 require_once __DIR__ . '/../src/Auth.php';
+require_once __DIR__ . '/../src/Statistiques.php';
 
-// Si personne n'est connecté, renvoie vers login.php
 Auth::exigerConnexion();
+
+function e($valeur): string
+{
+    return htmlspecialchars((string) $valeur, ENT_QUOTES, 'UTF-8');
+}
+
+function heures(int $minutes): string
+{
+    return str_replace('.', ',', (string) round($minutes / 60, 1)) . ' h';
+}
+
+[$du, $au, $cle] = Statistiques::bornes($_GET['periode'] ?? 'annee');
+$periodes = Statistiques::periodes();
+
+$totalPeriode = Statistiques::totalRendezVous($du, $au);
+$parStatut    = Statistiques::parStatut($du, $au);
+$mois         = Statistiques::parMois(6);
+$medecins     = Statistiques::chargeMedecins($du, $au);
+$salles       = Statistiques::occupationSalles($du, $au);
+
+// Axe du graphique : multiple de 4 pour avoir des graduations entières
+$maxMois = max(array_column($mois, 'total'));
+$axe     = max(4, (int) (ceil($maxMois / 4) * 4));
+
+// Anneau de répartition des statuts
+$couleurs = ['Confirmé' => 'var(--vert)', 'En attente' => 'var(--orange)', 'Reporté' => 'var(--bleu)',
+             'Terminé' => '#8a97ab', 'Annulé' => 'var(--rouge)'];
+$segments = [];
+$cumul    = 0;
+foreach ($couleurs as $statut => $couleur) {
+    $part = $totalPeriode > 0 ? $parStatut[$statut] / $totalPeriode * 100 : 0;
+    if ($part > 0) {
+        $segments[] = $couleur . ' ' . round($cumul, 2) . '% ' . round($cumul + $part, 2) . '%';
+        $cumul += $part;
+    }
+}
+$degrade = $segments ? 'conic-gradient(' . implode(', ', $segments) . ')' : 'conic-gradient(var(--bordure) 0 100%)';
+
+$maxMinutes = max(1, max(array_column($medecins ?: [['minutes' => 0]], 'minutes')));
 
 $titrePage  = 'Statistiques';
 $pageActive = 'statistiques';
@@ -20,11 +59,13 @@ require __DIR__ . '/../src/header.php';
                 <p>Suivez les performances et l'évolution de l'activité de votre clinique.</p>
             </div>
 
-            <select class="periode-statistiques" aria-label="Période des statistiques">
-                <option>Cette année</option>
-                <option>Ce mois</option>
-                <option>Cette semaine</option>
-            </select>
+            <form action="statistiques.php" method="get">
+                <select class="periode-statistiques" name="periode" aria-label="Période des statistiques" onchange="this.form.submit()">
+                    <?php foreach ($periodes as $valeur => $libelle): ?>
+                        <option value="<?= e($valeur) ?>" <?= $valeur === $cle ? 'selected' : '' ?>><?= e($libelle) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </form>
         </section>
 
 
@@ -36,9 +77,8 @@ require __DIR__ . '/../src/header.php';
                     <span class="statistique-icone bleu">♙</span>
                     <span class="statistique-label">Patients</span>
                 </div>
-                <h2>128</h2>
+                <h2><?= Statistiques::nombrePatients() ?></h2>
                 <p>Total des patients enregistrés</p>
-                <span class="statistique-evolution">+12 ce mois</span>
             </article>
 
             <article class="statistique-carte">
@@ -46,9 +86,9 @@ require __DIR__ . '/../src/header.php';
                     <span class="statistique-icone vert">▣</span>
                     <span class="statistique-label">Rendez-vous</span>
                 </div>
-                <h2>246</h2>
-                <p>Total des rendez-vous</p>
-                <span class="statistique-evolution">+18 cette semaine</span>
+                <h2><?= $totalPeriode ?></h2>
+                <p>Rendez-vous sur la période</p>
+                <span class="statistique-evolution"><?= e($periodes[$cle]) ?></span>
             </article>
 
             <article class="statistique-carte">
@@ -56,7 +96,7 @@ require __DIR__ . '/../src/header.php';
                     <span class="statistique-icone orange">◷</span>
                     <span class="statistique-label">En attente</span>
                 </div>
-                <h2>05</h2>
+                <h2><?= Statistiques::enAttente() ?></h2>
                 <p>Demandes à traiter</p>
                 <span class="statistique-attention">À examiner</span>
             </article>
@@ -66,8 +106,8 @@ require __DIR__ . '/../src/header.php';
                     <span class="statistique-icone violet">✚</span>
                     <span class="statistique-label">Médecins</span>
                 </div>
-                <h2>12</h2>
-                <p>Médecins actifs</p>
+                <h2><?= Statistiques::nombreMedecins() ?></h2>
+                <p>Médecins enregistrés</p>
                 <span class="statistique-evolution">Équipe médicale</span>
             </article>
 
@@ -81,7 +121,7 @@ require __DIR__ . '/../src/header.php';
                 <div class="graphique-entete">
                     <div>
                         <h2>Évolution des rendez-vous</h2>
-                        <p>Nombre de rendez-vous par mois</p>
+                        <p>Rendez-vous non annulés des 6 derniers mois</p>
                     </div>
                     <span class="legende-graphique">
                         <span></span> Rendez-vous
@@ -90,10 +130,10 @@ require __DIR__ . '/../src/header.php';
 
                 <div class="graphique-barres">
                     <div class="axe-graphique">
-                        <span>100</span>
-                        <span>75</span>
-                        <span>50</span>
-                        <span>25</span>
+                        <span><?= $axe ?></span>
+                        <span><?= $axe * 3 / 4 ?></span>
+                        <span><?= $axe / 2 ?></span>
+                        <span><?= $axe / 4 ?></span>
                         <span>0</span>
                     </div>
 
@@ -105,30 +145,13 @@ require __DIR__ . '/../src/header.php';
                         <div class="ligne-guide"><span></span></div>
 
                         <div class="colonnes">
-                            <div class="colonne-groupe">
-                                <div class="colonne" style="height: 35%;"></div>
-                                <span>Juin</span>
-                            </div>
-                            <div class="colonne-groupe">
-                                <div class="colonne" style="height: 48%;"></div>
-                                <span>Juil.</span>
-                            </div>
-                            <div class="colonne-groupe">
-                                <div class="colonne" style="height: 42%;"></div>
-                                <span>Août</span>
-                            </div>
-                            <div class="colonne-groupe">
-                                <div class="colonne" style="height: 62%;"></div>
-                                <span>Sept.</span>
-                            </div>
-                            <div class="colonne-groupe">
-                                <div class="colonne" style="height: 75%;"></div>
-                                <span>Oct.</span>
-                            </div>
-                            <div class="colonne-groupe">
-                                <div class="colonne" style="height: 90%;"></div>
-                                <span>Nov.</span>
-                            </div>
+                            <?php foreach ($mois as $m): ?>
+                                <div class="colonne-groupe">
+                                    <div class="colonne" style="height: <?= round($m['total'] / $axe * 100) ?>%;"
+                                         title="<?= (int) $m['total'] ?> rendez-vous"></div>
+                                    <span><?= e($m['libelle']) ?></span>
+                                </div>
+                            <?php endforeach; ?>
                         </div>
                     </div>
                 </div>
@@ -139,48 +162,40 @@ require __DIR__ . '/../src/header.php';
                 <div class="graphique-entete">
                     <div>
                         <h2>État des rendez-vous</h2>
-                        <p>Répartition des demandes</p>
+                        <p>Répartition sur la période</p>
                     </div>
                 </div>
 
                 <div class="repartition-visuel">
-                    <div class="anneau-statistique">
+                    <div class="anneau-statistique" style="background: <?= $degrade ?>;">
                         <div>
-                            <strong>246</strong>
+                            <strong><?= $totalPeriode ?></strong>
                             <span>Total</span>
                         </div>
                     </div>
                 </div>
 
                 <div class="legende-repartition">
-                    <div>
-                        <span class="pastille pastille-confirme"></span>
-                        <span>Confirmés</span>
-                        <strong>168</strong>
-                    </div>
-                    <div>
-                        <span class="pastille pastille-attente"></span>
-                        <span>En attente</span>
-                        <strong>48</strong>
-                    </div>
-                    <div>
-                        <span class="pastille pastille-annule"></span>
-                        <span>Annulés</span>
-                        <strong>30</strong>
-                    </div>
+                    <?php foreach ($couleurs as $statut => $couleur): ?>
+                        <div>
+                            <span class="pastille" style="background: <?= $couleur ?>;"></span>
+                            <span><?= e($statut) ?></span>
+                            <strong><?= $parStatut[$statut] ?></strong>
+                        </div>
+                    <?php endforeach; ?>
                 </div>
             </div>
 
         </section>
 
 
-        <!-- Activité médicale -->
+        <!-- Charge de travail des médecins -->
         <section class="section-activite-medicale">
 
             <div class="titre-section-admin">
                 <div>
-                    <h2>Activité des médecins</h2>
-                    <p>Nombre de rendez-vous par médecin</p>
+                    <h2>Charge de travail des médecins</h2>
+                    <p>Rendez-vous non annulés et heures planifiées (les 10 médecins les plus chargés)</p>
                 </div>
             </div>
 
@@ -192,54 +207,79 @@ require __DIR__ . '/../src/header.php';
                                 <th>Médecin</th>
                                 <th>Spécialité</th>
                                 <th>Rendez-vous</th>
+                                <th>Heures</th>
                                 <th>Activité</th>
                             </tr>
                         </thead>
 
                         <tbody>
-                            <tr>
-                                <td>Dr Jean Kabeya</td>
-                                <td>Cardiologie</td>
-                                <td>58</td>
-                                <td>
-                                    <div class="barre-activite">
-                                        <span style="width: 90%;"></span>
-                                    </div>
-                                </td>
-                            </tr>
+                            <?php if (!$medecins): ?>
+                                <tr><td colspan="5">Aucun médecin enregistré.</td></tr>
+                            <?php endif; ?>
 
-                            <tr>
-                                <td>Dr Marie Ilunga</td>
-                                <td>Pédiatrie</td>
-                                <td>46</td>
-                                <td>
-                                    <div class="barre-activite">
-                                        <span style="width: 72%;"></span>
-                                    </div>
-                                </td>
-                            </tr>
+                            <?php foreach ($medecins as $m): ?>
+                                <tr>
+                                    <td>Dr <?= e($m['medecin_prenom'] . ' ' . $m['medecin_nom']) ?></td>
+                                    <td><?= e($m['medecin_specialite']) ?></td>
+                                    <td><?= $m['nb'] ?></td>
+                                    <td><?= e(heures($m['minutes'])) ?></td>
+                                    <td>
+                                        <div class="barre-activite">
+                                            <span style="width: <?= round($m['minutes'] / $maxMinutes * 100) ?>%;"></span>
+                                        </div>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
 
-                            <tr>
-                                <td>Dr Patrick Mbuyi</td>
-                                <td>Médecine générale</td>
-                                <td>72</td>
-                                <td>
-                                    <div class="barre-activite">
-                                        <span style="width: 100%;"></span>
-                                    </div>
-                                </td>
-                            </tr>
+        </section>
 
+
+        <!-- Occupation des salles -->
+        <section class="section-activite-medicale">
+
+            <div class="titre-section-admin">
+                <div>
+                    <h2>Taux d'occupation des salles</h2>
+                    <p>Heures planifiées par rapport aux heures d'ouverture (les 10 salles les plus occupées)</p>
+                </div>
+            </div>
+
+            <div class="tableau-statistiques">
+                <div class="tableau-defilant">
+                    <table>
+                        <thead>
                             <tr>
-                                <td>Dr Sarah Nsimba</td>
-                                <td>Radiologie</td>
-                                <td>35</td>
-                                <td>
-                                    <div class="barre-activite">
-                                        <span style="width: 55%;"></span>
-                                    </div>
-                                </td>
+                                <th>Salle</th>
+                                <th>Équipement</th>
+                                <th>Rendez-vous</th>
+                                <th>Heures planifiées / ouverture</th>
+                                <th>Taux</th>
                             </tr>
+                        </thead>
+
+                        <tbody>
+                            <?php if (!$salles): ?>
+                                <tr><td colspan="5">Aucune salle enregistrée.</td></tr>
+                            <?php endif; ?>
+
+                            <?php foreach ($salles as $s): ?>
+                                <tr>
+                                    <td><?= e($s['salle_nom']) ?></td>
+                                    <td><?= e($s['salle_equipement'] ?? 'Aucun') ?></td>
+                                    <td><?= $s['nb'] ?></td>
+                                    <td><?= e(heures($s['minutes'])) ?> / <?= e(heures($s['ouverture'])) ?></td>
+                                    <td>
+                                        <div class="barre-activite">
+                                            <span style="width: <?= $s['taux'] ?>%;"></span>
+                                        </div>
+                                        <?= $s['taux'] ?> %
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
                         </tbody>
                     </table>
                 </div>
@@ -252,9 +292,9 @@ require __DIR__ . '/../src/header.php';
             <span class="note-icone">ℹ</span>
             <p>
                 <strong>À savoir :</strong>
-                toutes les données et représentations graphiques de cette page
-                sont fictives et servent uniquement à illustrer le tableau
-                de statistiques de la clinique.
+                les rendez-vous annulés ne comptent ni dans la charge des médecins
+                ni dans l'occupation des salles. Les heures d'ouverture viennent des
+                horaires enregistrés dans la gestion des disponibilités.
             </p>
         </div>
 
