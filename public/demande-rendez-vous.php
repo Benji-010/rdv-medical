@@ -1,4 +1,70 @@
 <?php
+require_once __DIR__ . '/../src/Auth.php';
+require_once __DIR__ . '/../src/MedecinService.php';
+require_once __DIR__ . '/../src/SalleService.php';
+require_once __DIR__ . '/../src/DemandeRendezVous.php';
+
+Auth::demarrerSession();
+
+function e($valeur): string
+{
+    return htmlspecialchars((string) $valeur, ENT_QUOTES, 'UTF-8');
+}
+
+function duree(int $minutes): string
+{
+    if ($minutes < 60) {
+        return $minutes . ' min';
+    }
+    $h = intdiv($minutes, 60);
+    $m = $minutes % 60;
+    return $m === 0 ? $h . ' h' : $h . ' h ' . $m;
+}
+
+$succes = $_SESSION['succes'] ?? '';
+unset($_SESSION['succes']);
+
+$erreurs      = [];
+$propositions = [];
+$donnees      = [];
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $donnees = $_POST;
+
+    // Champ piège caché : seul un robot le remplit, on feint d'accepter sans rien enregistrer
+    if (!empty($_POST['site_web'])) {
+        $_SESSION['succes'] = 'Votre demande a bien été envoyée.';
+        header('Location: demande-rendez-vous.php');
+        exit;
+    }
+
+    // Clic sur un créneau proposé : on remplace la date et l'heure puis on renvoie la demande
+    if (preg_match('/^(\d{4}-\d{2}-\d{2})\|(\d{2}:\d{2})$/', $_POST['choix'] ?? '', $m)) {
+        $donnees['rdv_date']        = $m[1];
+        $donnees['rdv_heure_debut'] = $m[2];
+    }
+
+    $resultat = DemandeRendezVous::soumettre($donnees);
+
+    if ($resultat['id']) {
+        $_SESSION['succes'] = 'Votre demande a bien été envoyée (référence RDV-'
+            . str_pad($resultat['id'], 3, '0', STR_PAD_LEFT)
+            . '). La clinique la confirmera dans les meilleurs délais.';
+        header('Location: demande-rendez-vous.php');
+        exit;
+    }
+
+    $erreurs      = $resultat['erreurs'];
+    $propositions = $resultat['propositions'];
+}
+
+$val = fn(string $cle, string $defaut = '') => (string) ($donnees[$cle] ?? $defaut);
+
+$medecins = MedecinService::lister('', '', 1000);
+$tranches = Database::getConnection()
+    ->query('SELECT id_tranche, tranche_minutes FROM tranche_horaire ORDER BY tranche_minutes')
+    ->fetchAll(PDO::FETCH_KEY_PAIR);
+
 $titrePage  = 'Prendre rendez-vous';
 $pageActive = '';
 $cssPage    = 'demande-rendez-vous.css';
@@ -33,115 +99,131 @@ require __DIR__ . '/../src/header.php';
                         <p>Les champs marqués d'un astérisque (*) sont obligatoires.</p>
                     </div>
 
-                    <form class="formulaire-rendez-vous" action="" method="POST">
+                    <?php if ($succes !== ''): ?>
+                        <div class="alerte alerte-succes" role="status"><?= e($succes) ?></div>
+                    <?php endif; ?>
+
+                    <?php if ($erreurs): ?>
+                        <div class="alerte alerte-erreur" role="alert">
+                            <ul>
+                                <?php foreach ($erreurs as $erreur): ?>
+                                    <li><?= e($erreur) ?></li>
+                                <?php endforeach; ?>
+                            </ul>
+                        </div>
+                    <?php endif; ?>
+
+                    <form class="formulaire-rendez-vous" action="demande-rendez-vous.php" method="POST">
 
                         <div class="groupe-champs">
 
                             <div class="champ-rendez-vous">
-                                <label for="nom">Nom *</label>
-                                <input
-                                    type="text"
-                                    id="nom"
-                                    name="nom"
-                                    placeholder="Votre nom"
-                                    required
-                                >
+                                <label for="patient_nom">Nom *</label>
+                                <input type="text" id="patient_nom" name="patient_nom" maxlength="100" required
+                                       placeholder="Votre nom" value="<?= e($val('patient_nom')) ?>">
                             </div>
 
                             <div class="champ-rendez-vous">
-                                <label for="prenom">Prénom *</label>
-                                <input
-                                    type="text"
-                                    id="prenom"
-                                    name="prenom"
-                                    placeholder="Votre prénom"
-                                    required
-                                >
+                                <label for="patient_postnom">Postnom *</label>
+                                <input type="text" id="patient_postnom" name="patient_postnom" maxlength="100" required
+                                       placeholder="Votre postnom" value="<?= e($val('patient_postnom')) ?>">
                             </div>
 
                             <div class="champ-rendez-vous">
-                                <label for="email">Adresse e-mail *</label>
-                                <input
-                                    type="email"
-                                    id="email"
-                                    name="email"
-                                    placeholder="exemple@email.com"
-                                    required
-                                >
+                                <label for="patient_prenom">Prénom *</label>
+                                <input type="text" id="patient_prenom" name="patient_prenom" maxlength="100" required
+                                       placeholder="Votre prénom" value="<?= e($val('patient_prenom')) ?>">
                             </div>
 
                             <div class="champ-rendez-vous">
-                                <label for="telephone">Téléphone *</label>
-                                <input
-                                    type="tel"
-                                    id="telephone"
-                                    name="telephone"
-                                    placeholder="+243 ..."
-                                    required
-                                >
+                                <label for="patient_sexe">Sexe *</label>
+                                <select id="patient_sexe" name="patient_sexe" required>
+                                    <option value="">Choisissez</option>
+                                    <option value="M" <?= $val('patient_sexe') === 'M' ? 'selected' : '' ?>>Masculin</option>
+                                    <option value="F" <?= $val('patient_sexe') === 'F' ? 'selected' : '' ?>>Féminin</option>
+                                </select>
                             </div>
 
                             <div class="champ-rendez-vous champ-complet">
-                                <label for="medecin">Médecin souhaité *</label>
+                                <label for="patient_telephone">Téléphone *</label>
+                                <input type="tel" id="patient_telephone" name="patient_telephone" maxlength="20" required
+                                       placeholder="+243 ..." value="<?= e($val('patient_telephone')) ?>">
+                            </div>
 
-                                <select id="medecin" name="medecin" required>
+                            <div class="champ-rendez-vous champ-complet">
+                                <label for="id_medecin">Médecin souhaité *</label>
+                                <select id="id_medecin" name="id_medecin" required>
                                     <option value="">Choisissez un médecin</option>
-                                    <option value="jean-kabeya">Dr Jean Kabeya — Cardiologie</option>
-                                    <option value="marie-ilunga">Dr Marie Ilunga — Pédiatrie</option>
-                                    <option value="patrick-mbuyi">Dr Patrick Mbuyi — Médecine générale</option>
-                                    <option value="sarah-nsimba">Dr Sarah Nsimba — Radiologie</option>
-                                </select>
-                            </div>
-
-                            <div class="champ-rendez-vous">
-                                <label for="date">Date souhaitée *</label>
-                                <input
-                                    type="date"
-                                    id="date"
-                                    name="date_rendez_vous"
-                                    required
-                                >
-                            </div>
-
-                            <div class="champ-rendez-vous">
-                                <label for="heure">Heure souhaitée *</label>
-
-                                <select id="heure" name="heure_rendez_vous" required>
-                                    <option value="">Choisissez une heure</option>
-                                    <option value="08:00">08:00</option>
-                                    <option value="09:00">09:00</option>
-                                    <option value="10:00">10:00</option>
-                                    <option value="11:00">11:00</option>
-                                    <option value="12:00">12:00</option>
-                                    <option value="13:00">13:00</option>
-                                    <option value="14:00">14:00</option>
-                                    <option value="15:00">15:00</option>
-                                    <option value="16:00">16:00</option>
+                                    <?php foreach ($medecins as $m): ?>
+                                        <option value="<?= (int) $m['id_medecin'] ?>" <?= $val('id_medecin') === (string) $m['id_medecin'] ? 'selected' : '' ?>>
+                                            Dr <?= e($m['medecin_prenom'] . ' ' . $m['medecin_nom']) ?> — <?= e($m['medecin_specialite']) ?>
+                                        </option>
+                                    <?php endforeach; ?>
                                 </select>
                             </div>
 
                             <div class="champ-rendez-vous champ-complet">
-                                <label for="motif">Motif de la consultation</label>
-                                <textarea
-                                    id="motif"
-                                    name="motif"
-                                    rows="5"
-                                    placeholder="Indiquez brièvement le motif général de votre demande..."
-                                ></textarea>
+                                <label for="equipement_requis">Type de consultation</label>
+                                <select id="equipement_requis" name="equipement_requis">
+                                    <option value="">Consultation générale</option>
+                                    <?php foreach (SalleService::equipements() as $eq): ?>
+                                        <option value="<?= e($eq) ?>" <?= $val('equipement_requis') === $eq ? 'selected' : '' ?>>Examen : <?= e($eq) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+
+                            <div class="champ-rendez-vous">
+                                <label for="rdv_date">Date souhaitée *</label>
+                                <input type="date" id="rdv_date" name="rdv_date" required min="<?= date('Y-m-d') ?>"
+                                       value="<?= e($val('rdv_date')) ?>">
+                            </div>
+
+                            <div class="champ-rendez-vous">
+                                <label for="rdv_heure_debut">Heure souhaitée *</label>
+                                <select id="rdv_heure_debut" name="rdv_heure_debut" required>
+                                    <option value="">Choisissez une heure</option>
+                                    <?php for ($min = 8 * 60; $min <= 16 * 60 + 30; $min += 30): ?>
+                                        <?php $h = sprintf('%02d:%02d', intdiv($min, 60), $min % 60); ?>
+                                        <option value="<?= $h ?>" <?= substr($val('rdv_heure_debut'), 0, 5) === $h ? 'selected' : '' ?>><?= $h ?></option>
+                                    <?php endfor; ?>
+                                </select>
+                            </div>
+
+                            <div class="champ-rendez-vous champ-complet">
+                                <label for="id_tranche">Durée *</label>
+                                <select id="id_tranche" name="id_tranche" required>
+                                    <?php foreach ($tranches as $id => $minutes): ?>
+                                        <option value="<?= (int) $id ?>" <?= $val('id_tranche') === (string) $id ? 'selected' : '' ?>><?= e(duree((int) $minutes)) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
                             </div>
 
                         </div>
 
-                        <!-- <p class="avertissement-formulaire">
-                            Cette page est une maquette de démonstration.
-                            N'indiquez aucune information médicale confidentielle.
-                            L'envoi réel des demandes sera ajouté ultérieurement.
-                        </p> -->
+                        <!-- Champ piège contre les robots : laissé vide par les vrais visiteurs -->
+                        <div style="position: absolute; left: -9999px;" aria-hidden="true">
+                            <label>Ne pas remplir
+                                <input type="text" name="site_web" tabindex="-1" autocomplete="off">
+                            </label>
+                        </div>
+
+                        <?php if ($propositions): ?>
+                            <div class="champ-rendez-vous champ-complet">
+                                <p>Créneaux disponibles avec ce médecin (cliquez pour envoyer la demande) :</p>
+                                <div style="display: flex; flex-wrap: wrap; gap: 0.5rem;">
+                                    <?php foreach ($propositions as $p): ?>
+                                        <button type="submit" name="choix" value="<?= e($p['date'] . '|' . $p['heure']) ?>" class="btn btn-secondaire">
+                                            <?= e(date('d/m/Y', strtotime($p['date']))) ?> à <?= e($p['heure']) ?>
+                                        </button>
+                                    <?php endforeach; ?>
+                                </div>
+                            </div>
+                        <?php endif; ?>
 
                         <div class="actions-formulaire">
-                            <button type="reset" class="btn btn-secondaire">
+                            <a href="demande-rendez-vous.php" class="btn btn-secondaire">
                                 Réinitialiser
-                            </button>
+                            </a>
 
                             <button type="submit" class="btn btn-principal">
                                 Envoyer la demande
