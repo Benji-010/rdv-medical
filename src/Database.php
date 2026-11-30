@@ -1,6 +1,6 @@
-<!-- Page de connexion à la base de données -->
-
 <?php
+// Page de connexion à la base de données
+
 class Database {
     // Stockage de la connexion une fois créée
 

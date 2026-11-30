@@ -126,6 +126,7 @@
     display: flex;
     align-items: center;
     gap: 13px;
+    flex-wrap: wrap;
     margin-bottom: 18px;
 }
 
@@ -284,6 +285,9 @@
     color: var(--rouge);
 }
 
+.statut-rdv.reporte { background: var(--bleu-pale); color: var(--bleu-fonce); }
+.statut-rdv.termine { background: #e9edf3; color: var(--texte-doux); }
+
 
 /* Actions */
 
@@ -396,6 +400,9 @@
 .note-administration strong {
     color: var(--texte);
 }
+
+.statut-rdv.reporte { background: var(--bleu-pale); color: var(--bleu-fonce); }
+.statut-rdv.termine { background: #e9edf3; color: var(--texte-doux); }
 
 
 /* ========================================
