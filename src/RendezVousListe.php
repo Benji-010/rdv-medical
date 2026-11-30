@@ -10,6 +10,9 @@ class RendezVousListe
         JOIN salle s ON s.id_salle = r.id_salle
         JOIN tranche_horaire t ON t.id_tranche = r.id_tranche';
 
+    private const COLONNES = 'r.*, p.patient_nom, p.patient_postnom, p.patient_prenom,
+        m.medecin_nom, m.medecin_postnom, m.medecin_prenom, s.salle_nom, t.tranche_minutes';
+
     // Filtres : recherche, id_medecin, id_salle, date (AAAA-MM-JJ), statut
     private static function filtre(array $f): array
     {
@@ -56,13 +59,22 @@ class RendezVousListe
         $decalage = max(0, $decalage);
 
         $stmt = Database::getConnection()->prepare(
-            'SELECT r.*, p.patient_nom, p.patient_postnom, p.patient_prenom,
-                    m.medecin_nom, m.medecin_postnom, m.medecin_prenom,
-                    s.salle_nom, t.tranche_minutes ' . self::JOINTURES . " $where
+            'SELECT ' . self::COLONNES . ' ' . self::JOINTURES . " $where
              ORDER BY r.rdv_date DESC, r.rdv_heure_debut DESC
              LIMIT $limite OFFSET $decalage"
         );
         $stmt->execute($params);
+        return $stmt->fetchAll();
+    }
+
+    // Derniers rendez-vous enregistrés (les plus récemment créés d'abord)
+    public static function recents(int $limite = 5): array
+    {
+        $limite = max(1, $limite);
+
+        $stmt = Database::getConnection()->query(
+            'SELECT ' . self::COLONNES . ' ' . self::JOINTURES . " ORDER BY r.id_rdv DESC LIMIT $limite"
+        );
         return $stmt->fetchAll();
     }
 
