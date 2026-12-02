@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../src/Auth.php';
 require_once __DIR__ . '/../src/MedecinService.php';
+require_once __DIR__ . '/../src/Csrf.php';
 
 Auth::exigerConnexion();
 
@@ -20,6 +21,13 @@ unset($_SESSION['succes'], $_SESSION['erreur']);
 
 // ---- Traitement des formulaires ----
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+
+    // Jeton absent ou faux : on refuse tout, sans rien modifier
+    if (!Csrf::verifier()) {
+      $_SESSION['erreur'] = 'Votre session a expiré. Rechargez la page et réessayez.';
+      header('Location: gestion-medecins.php');
+      exit;
+    }
 
     // Cas 1 : clic sur « Supprimer »
     if (($_POST['action'] ?? '') === 'supprimer') {
@@ -143,6 +151,7 @@ require __DIR__ . '/../src/header.php';
 
     <!-- enctype="multipart/form-data" est OBLIGATOIRE pour envoyer un fichier -->
     <form class="formulaire" action="gestion-medecins.php" method="post" enctype="multipart/form-data">
+      <?= Csrf::champ() ?>
       <?php if ($idModif > 0): ?>
         <input type="hidden" name="id_medecin" value="<?= $idModif ?>">
       <?php endif; ?>
@@ -250,9 +259,10 @@ require __DIR__ . '/../src/header.php';
                   <!-- La suppression passe par un formulaire POST, avec confirmation -->
                   <form action="gestion-medecins.php" method="post" style="display: inline;"
                         onsubmit="return confirm('Supprimer ce médecin ?');">
-                    <input type="hidden" name="action" value="supprimer">
-                    <input type="hidden" name="id_medecin" value="<?= (int) $m['id_medecin'] ?>">
-                    <button class="action-btn supprimer" type="submit" aria-label="Supprimer <?= e($nomComplet) ?>">Supprimer</button>
+                  <?= Csrf::champ() ?>  
+                  <input type="hidden" name="action" value="supprimer">
+                  <input type="hidden" name="id_medecin" value="<?= (int) $m['id_medecin'] ?>">
+                  <button class="action-btn supprimer" type="submit" aria-label="Supprimer <?= e($nomComplet) ?>">Supprimer</button>
                   </form>
                 </div>
               </td>

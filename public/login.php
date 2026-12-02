@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../src/Auth.php';
+require_once __DIR__ . '/../src/Csrf.php';
 
 // Si l'admin est déjà connecté, on le renvoie directement.
 if (Auth::estConnecte()) {
@@ -14,7 +15,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $identifiant = trim($_POST['identifiant'] ?? '');
     $motDePasse  = $_POST['mot_de_passe'] ?? '';
 
-    if ($identifiant === '' || $motDePasse === '') {
+    if (!Csrf::verifier()) {
+        $erreur = 'Votre session a expiré. Rechargez la page et réessayez.';
+    } elseif ($identifiant === '' || $motDePasse === '') {
         $erreur = 'Veuillez remplir tous les champs.';
     } else {
         try {
@@ -103,6 +106,8 @@ require __DIR__ . '/../src/header.php';
 <?php endif; ?>
 
                     <form action="" method="POST">
+
+                        <?= Csrf::champ() ?>
 
                         <div class="champ-connexion">
                             <label for="identifiant">Identifiant</label>
