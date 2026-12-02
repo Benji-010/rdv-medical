@@ -3,6 +3,7 @@ require_once __DIR__ . '/../src/Auth.php';
 require_once __DIR__ . '/../src/MedecinService.php';
 require_once __DIR__ . '/../src/SalleService.php';
 require_once __DIR__ . '/../src/DemandeRendezVous.php';
+require_once __DIR__ . '/../src/Csrf.php';
 
 Auth::demarrerSession();
 
@@ -28,7 +29,10 @@ $erreurs      = [];
 $propositions = [];
 $donnees      = [];
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !Csrf::verifier()) {
+    $donnees = $_POST;
+    $erreurs[] = 'Votre session a expiré. Rechargez la page et réessayez.';
+} else if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $donnees = $_POST;
 
     // Champ piège caché : seul un robot le remplit, on feint d'accepter sans rien enregistrer
@@ -114,6 +118,8 @@ require __DIR__ . '/../src/header.php';
                     <?php endif; ?>
 
                     <form class="formulaire-rendez-vous" action="demande-rendez-vous.php" method="POST">
+
+                        <?= Csrf::champ() ?>
 
                         <div class="groupe-champs">
 

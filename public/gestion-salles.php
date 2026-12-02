@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../src/Auth.php';
 require_once __DIR__ . '/../src/SalleService.php';
+require_once __DIR__ . '/../src/Csrf.php';
 
 Auth::exigerConnexion();
 
@@ -19,6 +20,13 @@ $erreurSuppression = $_SESSION['erreur'] ?? '';
 unset($_SESSION['succes'], $_SESSION['erreur']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+
+    // Jeton absent ou faux : on refuse tout, sans rien modifier
+    if (!Csrf::verifier()) {
+        $_SESSION['erreur'] = 'Votre session a expiré. Rechargez la page et réessayez.';
+        header('Location: gestion-salles.php');
+        exit;
+    }
 
     if (($_POST['action'] ?? '') === 'supprimer') {
         try {
@@ -131,6 +139,7 @@ require __DIR__ . '/../src/header.php';
         <?php endif; ?>
 
         <form class="formulaire" action="gestion-salles.php" method="post">
+            <?= Csrf::champ() ?>
             <?php if ($idModif > 0): ?>
                 <input type="hidden" name="id_salle" value="<?= $idModif ?>">
             <?php endif; ?>
@@ -209,6 +218,7 @@ require __DIR__ . '/../src/header.php';
 
                             <form action="gestion-salles.php" method="post" style="display: inline;"
                                   onsubmit="return confirm('Supprimer cette salle ?');">
+                                <?= Csrf::champ() ?>
                                 <input type="hidden" name="action" value="supprimer">
                                 <input type="hidden" name="id_salle" value="<?= (int) $s['id_salle'] ?>">
                                 <button type="submit" class="action-btn supprimer" aria-label="Supprimer <?= e($s['salle_nom']) ?>">Supprimer</button>

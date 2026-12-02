@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../src/Auth.php';
 require_once __DIR__ . '/../src/PatientService.php';
+require_once __DIR__ . '/../src/Csrf.php';
 
 Auth::exigerConnexion();   // renvoie vers login.php si personne n'est connecté (démarre aussi la session)
 
@@ -24,7 +25,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $idModif = (int) ($_POST['id_patient'] ?? 0);
 
     // Validation côté serveur : la liste est vide si tout est correct.
-    $erreurs = PatientService::valider($donnees);
+    $erreurs = Csrf::verifier()
+        ? PatientService::valider($donnees)
+        : ['Votre session a expiré. Rechargez la page et réessayez.'];
 
     if (!$erreurs) {
         try {
@@ -126,6 +129,7 @@ require __DIR__ . '/../src/header.php';
             <?php endif; ?>
 
             <form class="formulaire" action="patients.php" method="post">
+                <?= Csrf::champ() ?>
                 <?php if ($idModif > 0): ?>
                     <input type="hidden" name="id_patient" value="<?= $idModif ?>">
                 <?php endif; ?>

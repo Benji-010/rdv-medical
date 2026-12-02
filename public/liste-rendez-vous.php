@@ -5,6 +5,7 @@ require_once __DIR__ . '/../src/MedecinService.php';
 require_once __DIR__ . '/../src/SalleService.php';
 require_once __DIR__ . '/../src/RendezVousService.php';
 require_once __DIR__ . '/../src/RendezVousListe.php';
+require_once __DIR__ . '/../src/Csrf.php';
 
 Auth::exigerConnexion();
 
@@ -48,7 +49,10 @@ $propositions = [];
 $action       = $_POST['action'] ?? '';
 $idReport     = $action === 'reporter' ? (int) ($_POST['id_rdv'] ?? 0) : (int) ($_GET['reporter'] ?? 0);
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !Csrf::verifier()) {
+    $erreurs[] = 'Votre session a expiré. Rechargez la page et réessayez.';
+    } elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
+
     try {
         if ($action === 'confirmer') {
             RendezVousService::confirmer((int) ($_POST['id_rdv'] ?? 0));
@@ -233,6 +237,7 @@ require __DIR__ . '/../src/header.php';
             <h2>Nouveau rendez-vous</h2>
 
             <form class="formulaire" action="liste-rendez-vous.php#nouveau" method="post">
+                <?= Csrf::champ() ?>
                 <input type="hidden" name="action" value="creer">
 
                 <div class="formulaire-grille">
@@ -312,6 +317,7 @@ require __DIR__ . '/../src/header.php';
                 </p>
 
                 <form class="formulaire" action="liste-rendez-vous.php?reporter=<?= (int) $rdvReport['id_rdv'] ?>#reporter" method="post">
+                    <?= Csrf::champ() ?>
                     <input type="hidden" name="action" value="reporter">
                     <input type="hidden" name="id_rdv" value="<?= (int) $rdvReport['id_rdv'] ?>">
 
@@ -444,6 +450,7 @@ require __DIR__ . '/../src/header.php';
                                             <div style="display: flex; flex-wrap: wrap; gap: 0.4rem;">
                                                 <?php if ($confirmable): ?>
                                                     <form action="liste-rendez-vous.php" method="post">
+                                                        <?= Csrf::champ() ?>
                                                         <input type="hidden" name="action" value="confirmer">
                                                         <input type="hidden" name="id_rdv" value="<?= (int) $r['id_rdv'] ?>">
                                                         <button type="submit" class="btn btn-principal" style="<?= $petit ?>">Confirmer</button>
@@ -453,6 +460,7 @@ require __DIR__ . '/../src/header.php';
                                                 <a href="liste-rendez-vous.php?reporter=<?= (int) $r['id_rdv'] ?>#reporter" class="btn btn-secondaire" style="<?= $petit ?>">Reporter</a>
 
                                                 <form action="liste-rendez-vous.php" method="post" onsubmit="return confirm('Annuler ce rendez-vous ?');">
+                                                    <?= Csrf::champ() ?>
                                                     <input type="hidden" name="action" value="annuler">
                                                     <input type="hidden" name="id_rdv" value="<?= (int) $r['id_rdv'] ?>">
                                                     <button type="submit" class="btn btn-danger" style="<?= $petit ?>">Annuler</button>

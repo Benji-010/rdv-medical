@@ -3,6 +3,7 @@ require_once __DIR__ . '/../src/Auth.php';
 require_once __DIR__ . '/../src/MedecinService.php';
 require_once __DIR__ . '/../src/SalleService.php';
 require_once __DIR__ . '/../src/DisponibiliteService.php';
+require_once __DIR__ . '/../src/Csrf.php';
 
 Auth::exigerConnexion();
 
@@ -41,7 +42,9 @@ $erreurs    = [];
 $postCible  = $_POST['cible'] ?? '';
 $postType   = $_POST['type'] ?? '';
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($cibles[$postCible])) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !Csrf::verifier()) {
+    $erreurs[] = 'Votre session a expiré. Rechargez la page et réessayez.';
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($cibles[$postCible])) {
     try {
         switch ($postType) {
             case 'supprimer-horaire':
@@ -182,6 +185,7 @@ require __DIR__ . '/../src/header.php';
             </div>
 
             <form class="formulaire" action="gestion-disponibilites.php#horaires-<?= $c ?>" method="post">
+                <?= Csrf::champ() ?>
                 <input type="hidden" name="cible" value="<?= $c ?>">
                 <input type="hidden" name="type" value="horaires">
 
@@ -257,6 +261,7 @@ require __DIR__ . '/../src/header.php';
                                 <td>
                                     <form action="gestion-disponibilites.php#horaires-<?= $c ?>" method="post" class="actions"
                                           onsubmit="return confirm('Supprimer cet horaire ?');">
+                                        <?= Csrf::champ() ?>
                                         <input type="hidden" name="cible" value="<?= $c ?>">
                                         <input type="hidden" name="type" value="supprimer-horaire">
                                         <input type="hidden" name="id" value="<?= (int) $l['id'] ?>">
@@ -280,6 +285,7 @@ require __DIR__ . '/../src/header.php';
             </div>
 
             <form class="formulaire" action="gestion-disponibilites.php#absences-<?= $c ?>" method="post">
+                <?= Csrf::champ() ?>
                 <input type="hidden" name="cible" value="<?= $c ?>">
                 <input type="hidden" name="type" value="absence">
 
@@ -350,6 +356,7 @@ require __DIR__ . '/../src/header.php';
                                 <td>
                                     <form action="gestion-disponibilites.php#absences-<?= $c ?>" method="post" class="actions"
                                           onsubmit="return confirm('Supprimer cette période ?');">
+                                        <?= Csrf::champ() ?>
                                         <input type="hidden" name="cible" value="<?= $c ?>">
                                         <input type="hidden" name="type" value="supprimer-absence">
                                         <input type="hidden" name="id" value="<?= (int) $l['id'] ?>">
