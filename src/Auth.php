@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/Erreurs.php';
 require_once __DIR__ . '/Database.php';
 
 class Auth
