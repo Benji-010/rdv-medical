@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../src/Auth.php';
 require_once __DIR__ . '/../src/Csrf.php';
+require_once __DIR__ . '/../src/LimiteConnexion.php';
 
 // Si l'admin est déjà connecté, on le renvoie directement.
 if (Auth::estConnecte()) {
@@ -11,21 +12,31 @@ if (Auth::estConnecte()) {
 $erreur = '';
 $identifiant = '';
 
+$messageBlocage = fn(int $secondes) => 'Trop de tentatives de connexion. Réessayez dans '
+    . max(1, (int) ceil($secondes / 60)) . ' minute(s).';
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $identifiant = trim($_POST['identifiant'] ?? '');
     $motDePasse  = $_POST['mot_de_passe'] ?? '';
 
     if (!Csrf::verifier()) {
         $erreur = 'Votre session a expiré. Rechargez la page et réessayez.';
+    } elseif (($attente = LimiteConnexion::secondesRestantes()) > 0) {
+        // Adresse bloquée : le mot de passe n'est même pas testé
+        $erreur = $messageBlocage($attente);
     } elseif ($identifiant === '' || $motDePasse === '') {
         $erreur = 'Veuillez remplir tous les champs.';
     } else {
         try {
             if (Auth::connecter($identifiant, $motDePasse)) {
+                LimiteConnexion::reinitialiser();
                 header('Location: tableau-de-bord.php');
                 exit;
             }
-            $erreur = 'Identifiant ou mot de passe incorrect.';
+
+            LimiteConnexion::enregistrerEchec();
+            $attente = LimiteConnexion::secondesRestantes();
+            $erreur  = $attente > 0 ? $messageBlocage($attente) : 'Identifiant ou mot de passe incorrect.';
         } catch (PDOException $e) {
             $erreur = 'Une erreur est survenue. Veuillez réessayer.';
         }

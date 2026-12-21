@@ -9,3 +9,6 @@ nbproject/private/
 Thumbs.db
 .DS_Store
 *.log
+
+config/environnement.php
+logs/
