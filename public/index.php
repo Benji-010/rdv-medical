@@ -70,14 +70,14 @@ require __DIR__ . '/../src/header.php';
     </section>
 
     <section class="conteneur bloc deux-colonnes">
-      <div class="panneau">
+      <!-- <div class="panneau">
         <h2>Horaires d'ouverture</h2>
         <dl class="horaires-liste">
           <div><dt>Lundi au vendredi</dt><dd>08:00 à 17:00</dd></div>
           <div><dt>Samedi</dt><dd>08:00 à 12:00</dd></div>
           <div><dt>Dimanche</dt><dd>Fermé</dd></div>
         </dl>
-      </div>
+      </div> -->
       <div class="panneau">
         <h2>Pourquoi nous choisir</h2>
         <ul class="avantages">
