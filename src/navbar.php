@@ -18,6 +18,15 @@ function lienMenu(string $cle, string $fichier, string $texte, string $pageActiv
             <?= lienMenu('statistiques', 'statistiques.php', 'Statistiques', $pageActive) ?>
             <?= lienMenu('rendez-vous', 'liste-rendez-vous.php', 'Rendez-vous', 'class="lien-deconnexion"', $pageActive) ?>
             <li><a href="logout.php">Déconnexion</a></li>
+        <?php elseif ($estPatient): ?>
+            <!-- Menu du patient connecté -->
+             <?= lienMenu('accueil', 'index.php', 'Accueil', $pageActive) ?>
+             <?= lienMenu('medecins', 'medecins.php', 'Médecins', $pageActive) ?>
+             <?= lienMenu('salles', 'salles.php', 'Salles', $pageActive) ?>
+             <?= lienMenu('disponibilites', 'disponibilites.php', 'Disponibilités', $pageActive) ?>
+             <?= lienMenu('mes-rendez-vous', 'mes-rendez-vous.php', 'Mes rendez-vous', $pageActive) ?>
+             <li class="menu-action"><a href="demande-rendez-vous.php" class="btn btn-principal">Prendre rendez-vous</a></li>
+             <li><a href="logout.php">Déconnexion</a></li>
         <?php else: ?>
             <!-- Menu du visiteur -->
             <?= lienMenu('accueil', 'index.php', 'Accueil', $pageActive) ?>

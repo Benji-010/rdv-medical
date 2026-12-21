@@ -3,7 +3,7 @@ require_once __DIR__ . '/../src/Auth.php';
 require_once __DIR__ . '/../src/MedecinService.php';
 require_once __DIR__ . '/../src/Csrf.php';
 
-Auth::exigerConnexion();
+Auth::exigerAdmin();
 
 function e($valeur): string
 {

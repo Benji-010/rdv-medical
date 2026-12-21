@@ -15,28 +15,26 @@ class Auth
 
         self::envoyerEntetes();
 
-        ini_set('session.use_strict_mode', '1');   // refuse un identifiant de session inventé
-        ini_set('session.use_only_cookies', '1');  // jamais d'identifiant dans l'adresse
+        ini_set('session.use_strict_mode', '1');
+        ini_set('session.use_only_cookies', '1');
         ini_set('session.gc_maxlifetime', (string) self::INACTIVITE);
         session_set_cookie_params([
             'lifetime' => 0,
             'path'     => '/',
-            'httponly' => true,   // cookie illisible par JavaScript
-            'samesite' => 'Lax',  // cookie non envoyé depuis un autre site
+            'httponly' => true,
+            'samesite' => 'Lax',
             'secure'   => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
         ]);
         session_start();
 
-        // Session inactive trop longtemps : on la vide et on change son identifiant
         if (isset($_SESSION['derniere_activite']) && time() - $_SESSION['derniere_activite'] > self::INACTIVITE) {
             $_SESSION = [];
             session_regenerate_id(true);
         }
         $_SESSION['derniere_activite'] = time();
 
-        // Pages de l'admin : le navigateur ne les garde pas en cache
-        // (le bouton Retour ne les réaffiche pas après une déconnexion)
-        if (isset($_SESSION['id_utilisateur']) && !headers_sent()) {
+        // Pages d'un utilisateur connecté : jamais gardées en cache par le navigateur
+        if (isset($_SESSION['utilisateur_role']) && !headers_sent()) {
             header('Cache-Control: no-store');
         }
     }
@@ -57,10 +55,8 @@ class Auth
     {
         self::demarrerSession();
 
-        $pdo = Database::getConnection();
-
-        $stmt = $pdo->prepare(
-            'SELECT id_utilisateur, utilisateur_login, utilisateur_mot_de_passe
+        $stmt = Database::getConnection()->prepare(
+            'SELECT id_utilisateur, utilisateur_login, utilisateur_mot_de_passe, utilisateur_role, id_patient
              FROM utilisateur WHERE utilisateur_login = ?'
         );
         $stmt->execute([$login]);
@@ -76,22 +72,76 @@ class Auth
 
         $_SESSION['id_utilisateur']    = (int) $utilisateur['id_utilisateur'];
         $_SESSION['utilisateur_login'] = $utilisateur['utilisateur_login'];
+        $_SESSION['utilisateur_role']  = $utilisateur['utilisateur_role'];
+        $_SESSION['id_patient']        = $utilisateur['id_patient'] !== null ? (int) $utilisateur['id_patient'] : null;
 
         return true;
     }
 
-    public static function estConnecte(): bool
+    // Rôle de l'utilisateur connecté ('admin' ou 'patient'), null si personne
+    public static function role(): ?string
     {
         self::demarrerSession();
-        return isset($_SESSION['id_utilisateur']);
+        return $_SESSION['utilisateur_role'] ?? null;
     }
 
-    public static function exigerConnexion(): void
+    public static function estConnecte(): bool
+    {
+        return self::role() !== null;
+    }
+
+    public static function estAdmin(): bool
+    {
+        return self::role() === 'admin';
+    }
+
+    public static function estPatient(): bool
+    {
+        return self::role() === 'patient';
+    }
+
+    // Numéro de la fiche du patient connecté, toujours lu dans la session (jamais dans l'adresse)
+    public static function idPatient(): ?int
+    {
+        return self::estPatient() ? ($_SESSION['id_patient'] ?? null) : null;
+    }
+
+    // Page d'arrivée après la connexion, selon le rôle
+    public static function pageAccueil(): string
+    {
+        return self::estAdmin() ? 'tableau-de-bord.php' : 'mes-rendez-vous.php';
+    }
+
+    // Pages réservées à l'admin : un visiteur va vers la connexion, un patient vers l'accueil
+    public static function exigerAdmin(): void
     {
         if (!self::estConnecte()) {
             header('Location: login.php');
             exit;
         }
+        if (!self::estAdmin()) {
+            header('Location: index.php');
+            exit;
+        }
+    }
+
+    // Pages réservées au patient : un visiteur va vers la connexion, un admin vers son tableau de bord
+    public static function exigerPatient(): void
+    {
+        if (!self::estConnecte()) {
+            header('Location: login.php');
+            exit;
+        }
+        if (!self::estPatient()) {
+            header('Location: tableau-de-bord.php');
+            exit;
+        }
+    }
+
+    // Ancien nom, conservé par sécurité : équivaut à exigerAdmin()
+    public static function exigerConnexion(): void
+    {
+        self::exigerAdmin();
     }
 
     public static function deconnecter(): void

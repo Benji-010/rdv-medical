@@ -156,7 +156,7 @@ require __DIR__ . '/../src/header.php';
                         <span>ou</span>
                     </div>
 
-                <div class="acces-admin">
+                <!-- <div class="acces-admin">
                 <span class="acces-admin-icone">🔒</span>
                 <p>
                 <strong>Accès réservé à l'administration</strong>
@@ -165,7 +165,7 @@ require __DIR__ . '/../src/header.php';
                 de la Clinique Santé Plus.
                 </span>
                 </p>
-                </div>
+                </div> -->
 
                 </div>
 

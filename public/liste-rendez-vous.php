@@ -7,7 +7,7 @@ require_once __DIR__ . '/../src/RendezVousService.php';
 require_once __DIR__ . '/../src/RendezVousListe.php';
 require_once __DIR__ . '/../src/Csrf.php';
 
-Auth::exigerConnexion();
+Auth::exigerAdmin();
 
 function e($valeur): string
 {

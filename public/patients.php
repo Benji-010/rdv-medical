@@ -3,7 +3,7 @@ require_once __DIR__ . '/../src/Auth.php';
 require_once __DIR__ . '/../src/PatientService.php';
 require_once __DIR__ . '/../src/Csrf.php';
 
-Auth::exigerConnexion();   // renvoie vers login.php si personne n'est connecté (démarre aussi la session)
+Auth::exigerAdmin();   // renvoie vers login.php si personne n'est connecté (démarre aussi la session)
 
 // Affiche du texte en toute sécurité : neutralise le HTML qu'un utilisateur aurait saisi.
 function e($valeur): string
