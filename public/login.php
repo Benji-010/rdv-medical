@@ -2,10 +2,10 @@
 require_once __DIR__ . '/../src/Auth.php';
 require_once __DIR__ . '/../src/Csrf.php';
 require_once __DIR__ . '/../src/LimiteConnexion.php';
+require_once __DIR__ . '/../src/PatientService.php';
 
-// Si l'admin est déjà connecté, on le renvoie directement.
 if (Auth::estConnecte()) {
-    header('Location: tableau-de-bord.php');
+    header('Location: ' . Auth::pageAccueil());
     exit;
 }
 
@@ -19,18 +19,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $identifiant = trim($_POST['identifiant'] ?? '');
     $motDePasse  = $_POST['mot_de_passe'] ?? '';
 
+    // Un numéro de téléphone saisi avec des espaces ou des tirets est normalisé
+    $login = preg_match('/^[+\d\s.\-()]+$/', $identifiant)
+        ? PatientService::normaliserTelephone($identifiant)
+        : $identifiant;
+
     if (!Csrf::verifier()) {
         $erreur = 'Votre session a expiré. Rechargez la page et réessayez.';
     } elseif (($attente = LimiteConnexion::secondesRestantes()) > 0) {
-        // Adresse bloquée : le mot de passe n'est même pas testé
         $erreur = $messageBlocage($attente);
     } elseif ($identifiant === '' || $motDePasse === '') {
         $erreur = 'Veuillez remplir tous les champs.';
     } else {
         try {
-            if (Auth::connecter($identifiant, $motDePasse)) {
+            if (Auth::connecter($login, $motDePasse)) {
                 LimiteConnexion::reinitialiser();
-                header('Location: tableau-de-bord.php');
+                header('Location: ' . Auth::pageAccueil());
                 exit;
             }
 
@@ -43,8 +47,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// Réglages de la page, APRÈS la logique de connexion.
-// Pas de Auth::exigerConnexion() ici, sinon la page se renverrait vers elle-même.
 $titrePage  = 'Connexion';
 $pageActive = 'login';
 $cssPage    = 'login.css';
@@ -121,13 +123,13 @@ require __DIR__ . '/../src/header.php';
                         <?= Csrf::champ() ?>
 
                         <div class="champ-connexion">
-                            <label for="identifiant">Identifiant</label>
+                            <label for="identifiant">Identifiant ou numéro de téléphone</label>
                             <input
                                 type="text"
                                 id="identifiant"
                                 name="identifiant"
                                 value="<?= htmlspecialchars($identifiant) ?>"
-                                placeholder="Saisissez votre identifiant"
+                                placeholder="Saisissez votre identifiant ou numéro de téléphone"
                                 required
                             >
                         </div>
@@ -156,16 +158,16 @@ require __DIR__ . '/../src/header.php';
                         <span>ou</span>
                     </div>
 
-                <!-- <div class="acces-admin">
-                <span class="acces-admin-icone">🔒</span>
+                <div class="acces-admin">
+                <span class="acces-admin-icone">👤</span>
                 <p>
-                <strong>Accès réservé à l'administration</strong>
+                <strong>Pas encore de compte ?</strong>
                 <span>
-                Cet espace est exclusivement destiné à l'administrateur
-                de la Clinique Santé Plus.
+                Créez votre compte patient pour suivre vos rendez-vous.
+                <a href="inscription.php">Créer un compte</a>
                 </span>
                 </p>
-                </div> -->
+                </div>
 
                 </div>
 
