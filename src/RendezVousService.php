@@ -250,6 +250,25 @@ class RendezVousService
         }
     }
 
+    // Annulation par le patient : seulement son propre rendez-vous, encore actif et pas encore passé.
+    // La vérification du propriétaire est dans la requête elle-même (aucune fuite d'information).
+    public static function annulerPourPatient(int $id, int $idPatient): void
+    {
+        $maintenant = (new DateTime('now', new DateTimeZone(self::FUSEAU)))->format('Y-m-d H:i:s');
+
+        $stmt = Database::getConnection()->prepare(
+            "UPDATE rendez_vous SET rdv_statut = 'Annulé'
+             WHERE id_rdv = ? AND id_patient = ?
+               AND rdv_statut IN ('En attente', 'Confirmé', 'Reporté')
+               AND TIMESTAMP(rdv_date, rdv_heure_debut) > ?"
+        );
+        $stmt->execute([$id, $idPatient, $maintenant]);
+
+        if ($stmt->rowCount() === 0) {
+            throw new RuntimeException('Ce rendez-vous ne peut pas être annulé.');
+        }
+    }
+
     // Exécute $action dans une transaction, après avoir verrouillé le médecin puis la salle
     // (toujours dans cet ordre, pour éviter les blocages mutuels). Un second utilisateur
     // qui vise le même médecin ou la même salle attend ici la fin du premier.
