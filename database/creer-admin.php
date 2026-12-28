@@ -31,8 +31,8 @@ try {
     // Le mot de passe est enregistré haché, jamais en clair
     $hash = password_hash($motDePasse, PASSWORD_DEFAULT);
 
-    $requete = $pdo->prepare('INSERT INTO utilisateur (utilisateur_login, utilisateur_mot_de_passe) VALUES (?, ?)');
-    $requete->execute([$login, $hash]);
+    $requete = $pdo->prepare('INSERT INTO utilisateur (utilisateur_login, utilisateur_mot_de_passe, utilisateur_role) VALUES (?, ?, ?)');
+    $requete->execute([$login, $hash, 'admin']);
 
     echo "Admin « $login » créé avec succès.\n";
 } catch (PDOException $e) {

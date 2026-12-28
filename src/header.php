@@ -6,8 +6,9 @@ $titrePage  = $titrePage  ?? 'Accueil';
 $pageActive = $pageActive ?? '';
 $cssPage    = $cssPage    ?? '';
 
-// Auth::estConnecte() démarre la session.
-$estAdmin = Auth::estConnecte();
+// Auth::estAdmin et Auth:estPatient selon celui qui se connecte
+$estAdmin = Auth::estAdmin();
+$estPatient = Auth::estPatient();
 ?>
 <!DOCTYPE html>
 <html lang="fr">

@@ -5,7 +5,7 @@ require_once __DIR__ . '/../src/SalleService.php';
 require_once __DIR__ . '/../src/DisponibiliteService.php';
 require_once __DIR__ . '/../src/Csrf.php';
 
-Auth::exigerConnexion();
+Auth::exigerAdmin();
 
 function e($valeur): string
 {

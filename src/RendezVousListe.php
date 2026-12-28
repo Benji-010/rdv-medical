@@ -100,4 +100,21 @@ class RendezVousListe
         }
         return $resultat;
     }
+
+        // Tous les rendez-vous d'un patient, du plus récent au plus ancien
+    public static function duPatient(int $idPatient): array
+    {
+        $stmt = Database::getConnection()->prepare(
+            'SELECT r.*, m.medecin_nom, m.medecin_postnom, m.medecin_prenom, m.medecin_specialite,
+                    s.salle_nom, t.tranche_minutes
+             FROM rendez_vous r
+             JOIN medecin m ON m.id_medecin = r.id_medecin
+             JOIN salle s ON s.id_salle = r.id_salle
+             JOIN tranche_horaire t ON t.id_tranche = r.id_tranche
+             WHERE r.id_patient = ?
+             ORDER BY r.rdv_date DESC, r.rdv_heure_debut DESC'
+        );
+        $stmt->execute([$idPatient]);
+        return $stmt->fetchAll();
+    }
 }

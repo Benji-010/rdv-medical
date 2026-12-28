@@ -30,6 +30,11 @@
                         <li><a href="statistiques.php">Statistiques</a></li>
                         <li><a href="liste-rendez-vous.php">Rendez-vous</a></li>
                         <li><a href="logout.php">Déconnexion</a></li>
+                    <?php elseif ($estPatient): ?>
+                        <li><a href="index.php">Accueil</a></li>
+                        <li><a href="mes-rendez-vous.php">Mes rendez-vous</a></li>
+                        <li><a href="demande-rendez-vous.php">Prendre rendez-vous</a></li>
+                        <li><a href="logout.php">Déconnexion</a></li>
                     <?php else: ?>
                         <li><a href="index.php">Accueil</a></li>
                         <li><a href="medecins.php">Médecins</a></li>
