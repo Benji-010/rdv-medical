@@ -7,6 +7,16 @@ require_once __DIR__ . '/../src/Csrf.php';
 
 Auth::demarrerSession();
 
+// L'admin gère les rendez-vous depuis sa liste
+if (Auth::estAdmin()) {
+    header('Location: liste-rendez-vous.php#nouveau');
+    exit;
+}
+
+$idPatient  = Auth::idPatient();
+$estPatient = $idPatient !== null;
+$patient    = $estPatient ? (PatientService::trouver($idPatient) ?? []) : [];
+
 function e($valeur): string
 {
     return htmlspecialchars((string) $valeur, ENT_QUOTES, 'UTF-8');
@@ -48,13 +58,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !Csrf::verifier()) {
         $donnees['rdv_heure_debut'] = $m[2];
     }
 
-    $resultat = DemandeRendezVous::soumettre($donnees);
+    $resultat = $estPatient
+        ? DemandeRendezVous::soumettrePourPatient($idPatient, $donnees)
+        : DemandeRendezVous::soumettre($donnees);
 
     if ($resultat['id']) {
-        $_SESSION['succes'] = 'Votre demande a bien été envoyée (référence RDV-'
-            . str_pad($resultat['id'], 3, '0', STR_PAD_LEFT)
-            . '). La clinique la confirmera dans les meilleurs délais.';
-        header('Location: demande-rendez-vous.php');
+        $reference = 'RDV-' . str_pad($resultat['id'], 3, '0', STR_PAD_LEFT);
+
+        if ($estPatient) {
+            $_SESSION['succes'] = "Votre demande a bien été envoyée (référence $reference). Suivez son état ici.";
+            header('Location: mes-rendez-vous.php');
+        } else {
+            $_SESSION['succes'] = "Votre demande a bien été envoyée (référence $reference). La clinique la confirmera dans les meilleurs délais.";
+            header('Location: demande-rendez-vous.php');
+        }
         exit;
     }
 
@@ -99,7 +116,7 @@ require __DIR__ . '/../src/header.php';
                 <div class="formulaire-conteneur">
 
                     <div class="formulaire-entete">
-                        <h2>Informations du patient</h2>
+                        <h2><?= $estPatient ? 'Votre rendez-vous' : 'Informations du patient' ?></h2>
                         <p>Les champs marqués d'un astérisque (*) sont obligatoires.</p>
                     </div>
 
@@ -122,9 +139,19 @@ require __DIR__ . '/../src/header.php';
                         <?= Csrf::champ() ?>
 
                         <div class="groupe-champs">
+                            
+                                <?php if ($estPatient): ?>
+                            <div class="champ-rendez-vous champ-complet">
+                                <p>
+                                    Demande faite au nom de
+                                    <strong><?= e(($patient['patient_prenom'] ?? '') . ' ' . ($patient['patient_nom'] ?? '')) ?></strong>
+                                    (<?= e($patient['patient_telephone'] ?? '') ?>).
+                                </p>
+                            </div>
+                           <?php else: ?>
 
                             <div class="champ-rendez-vous">
-                                <label for="patient_nom">Nom *</label>
+                            <label for="patient_nom">Nom *</label>
                                 <input type="text" id="patient_nom" name="patient_nom" maxlength="100" required
                                        placeholder="Votre nom" value="<?= e($val('patient_nom')) ?>">
                             </div>
@@ -155,6 +182,8 @@ require __DIR__ . '/../src/header.php';
                                 <input type="tel" id="patient_telephone" name="patient_telephone" maxlength="20" required
                                        placeholder="+243 ..." value="<?= e($val('patient_telephone')) ?>">
                             </div>
+
+                            <?php endif; ?>
 
                             <div class="champ-rendez-vous champ-complet">
                                 <label for="id_medecin">Médecin souhaité *</label>
