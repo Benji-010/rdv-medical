@@ -6,17 +6,11 @@ require_once __DIR__ . '/RendezVousService.php';
 
 class DemandeRendezVous
 {
-    // Traite la demande d'un visiteur : retrouve ou crée sa fiche patient, choisit une salle libre,
-    // enregistre le rendez-vous « En attente ». Renvoie : id (ou null), erreurs, propositions.
+    // Visiteur sans compte : retrouve ou crée la fiche patient, puis réserve.
+    // Renvoie : id (ou null), erreurs, propositions.
     public static function soumettre(array $d): array
     {
-        $pdo        = Database::getConnection();
-        $equipement = trim($d['equipement_requis'] ?? '');
-
-        $erreurs = PatientService::valider($d);
-        if ($equipement !== '' && !in_array($equipement, SalleService::equipements(), true)) {
-            $erreurs[] = 'Le type de consultation est invalide.';
-        }
+        $erreurs = array_merge(PatientService::valider($d), self::erreursEquipement($d));
         if ($erreurs) {
             return ['id' => null, 'erreurs' => $erreurs, 'propositions' => []];
         }
@@ -39,6 +33,42 @@ class DemandeRendezVous
             }
         }
 
+        $resultat = self::reserver($idPatient, $d);
+
+        // Demande refusée : on ne garde pas une fiche créée pour rien
+        if (!$resultat['id']) {
+            self::retirer($nouveau, $idPatient);
+        }
+
+        return $resultat;
+    }
+
+    // Patient connecté : son identité vient de la session, jamais du formulaire
+    public static function soumettrePourPatient(int $idPatient, array $d): array
+    {
+        $erreurs = self::erreursEquipement($d);
+        if ($erreurs) {
+            return ['id' => null, 'erreurs' => $erreurs, 'propositions' => []];
+        }
+
+        return self::reserver($idPatient, $d);
+    }
+
+    private static function erreursEquipement(array $d): array
+    {
+        $equipement = trim($d['equipement_requis'] ?? '');
+        if ($equipement !== '' && !in_array($equipement, SalleService::equipements(), true)) {
+            return ['Le type de consultation est invalide.'];
+        }
+        return [];
+    }
+
+    // Choisit une salle libre et enregistre le rendez-vous « En attente »
+    private static function reserver(int $idPatient, array $d): array
+    {
+        $pdo        = Database::getConnection();
+        $equipement = trim($d['equipement_requis'] ?? '');
+
         // Salles possibles : celles qui ont l'équipement demandé, sinon les salles sans équipement d'abord
         $sql    = 'SELECT id_salle FROM salle';
         $params = [];
@@ -51,12 +81,11 @@ class DemandeRendezVous
         $salles = $stmt->fetchAll(PDO::FETCH_COLUMN);
 
         if (!$salles) {
-            self::retirer($nouveau, $idPatient);
             return ['id' => null, 'propositions' => [],
                     'erreurs' => ['Aucune salle n’est disponible pour ce type de consultation.']];
         }
 
-        // On essaie les salles une par une : la première qui accepte le créneau est retenue
+        // La première salle qui accepte le créneau est retenue
         $dernier = [];
         foreach ($salles as $idSalle) {
             try {
@@ -76,10 +105,7 @@ class DemandeRendezVous
             }
         }
 
-        // Toutes les salles ont refusé : on ne garde pas une fiche créée pour rien
-        self::retirer($nouveau, $idPatient);
-
-        // Erreurs de saisie (date passée, durée invalide...) : on les montre telles quelles
+        // Erreurs de saisie (date passée, durée invalide...) : montrées telles quelles
         $directes = array_values(array_filter(
             $dernier,
             fn($m) => preg_match('/futur|invalide|minuit|n’existe pas/u', $m)
