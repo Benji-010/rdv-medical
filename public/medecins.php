@@ -6,7 +6,11 @@ function e($valeur): string
     return htmlspecialchars((string) $valeur, ENT_QUOTES, 'UTF-8');
 }
 
-$medecins       = MedecinService::lister('', '', 1000);
+$recherche      = trim($_GET['recherche'] ?? '');
+$specialite     = trim($_GET['specialite'] ?? '');
+$medecins       = MedecinService::lister($recherche, $specialite, 1000);
+$specialites    = MedecinService::specialites();
+$filtreActif    = $recherche !== '' || $specialite !== '';
 $photoParDefaut = 'assets/img/medecins/defaut.jpeg';
 
 $titrePage  = 'Nos médecins';
@@ -35,7 +39,7 @@ require __DIR__ . '/../src/header.php';
     </section>
 
     <!-- LISTE DES MÉDECINS -->
-    <section class="conteneur section-medecins">
+    <section class="conteneur section-medecins" id="liste-medecins">
 
       <div class="section-titre">
         <div>
@@ -46,10 +50,36 @@ require __DIR__ . '/../src/header.php';
         </div>
       </div>
 
+            <form class="filtres" action="medecins.php#liste-medecins" method="get">
+        <div class="champ">
+          <label for="recherche">Rechercher un médecin</label>
+          <input type="search" id="recherche" name="recherche" placeholder="Nom ou prénom..." value="<?= e($recherche) ?>">
+        </div>
+
+        <div class="champ">
+          <label for="specialite">Spécialité</label>
+          <select id="specialite" name="specialite">
+            <option value="">Toutes les spécialités</option>
+            <?php foreach ($specialites as $s): ?>
+              <option value="<?= e($s) ?>" <?= $s === $specialite ? 'selected' : '' ?>><?= e($s) ?></option>
+            <?php endforeach; ?>
+          </select>
+        </div>
+
+        <div style="display: flex; gap: 0.5rem;">
+          <button type="submit" class="btn btn-principal">Filtrer</button>
+          <?php if ($filtreActif): ?>
+            <a href="medecins.php#liste-medecins" class="btn btn-secondaire">Réinitialiser</a>
+          <?php endif; ?>
+        </div>
+      </form>
+
       <div class="grille-medecins">
 
         <?php if (!$medecins): ?>
-          <p class="texte-doux">Aucun médecin n'est enregistré pour le moment.</p>
+          <p class="texte-doux">
+          <?= $filtreActif ? 'Aucun médecin ne correspond à votre recherche.' : "Aucun médecin n'est enregistré pour le moment." ?>
+        </p>
         <?php endif; ?>
 
         <?php foreach ($medecins as $m): ?>

@@ -127,6 +127,10 @@ input, select, textarea {
   border: 1px solid var(--bordure); border-radius: var(--rayon);
 }
 input:focus, select:focus, textarea:focus { border-color: var(--bleu); }
+.filtres {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 1rem; align-items: end; margin-bottom: 1.5rem;
+}
 
 /* ===== Tableaux ===== */
 .tableau-defilant {
