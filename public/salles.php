@@ -6,7 +6,10 @@ function e($valeur): string
     return htmlspecialchars((string) $valeur, ENT_QUOTES, 'UTF-8');
 }
 
-$salles = SalleService::lister('', '', 1000);
+$recherche   = trim($_GET['recherche'] ?? '');
+$equipement  = trim($_GET['equipement'] ?? '');
+$salles      = SalleService::lister($recherche, $equipement, 1000);
+$filtreActif = $recherche !== '' || $equipement !== '';
 
 // Image de chaque carte, selon l'équipement (consultation par défaut)
 $images = [
@@ -43,7 +46,7 @@ require __DIR__ . '/../src/header.php';
     </section>
 
     <!-- LISTE DES SALLES -->
-    <section class="conteneur section-salles">
+    <section class="conteneur section-salles" id="liste-salles">
 
       <div class="section-titre">
         <h2>Nos espaces médicaux</h2>
@@ -53,10 +56,36 @@ require __DIR__ . '/../src/header.php';
         </p>
       </div>
 
+            <form class="filtres" action="salles.php#liste-salles" method="get">
+        <div class="champ">
+          <label for="recherche">Rechercher une salle</label>
+          <input type="search" id="recherche" name="recherche" placeholder="Nom de la salle..." value="<?= e($recherche) ?>">
+        </div>
+
+        <div class="champ">
+          <label for="equipement">Équipement</label>
+          <select id="equipement" name="equipement">
+            <option value="">Tous les équipements</option>
+            <?php foreach (SalleService::equipements() as $eq): ?>
+              <option value="<?= e($eq) ?>" <?= $eq === $equipement ? 'selected' : '' ?>><?= e($eq) ?></option>
+            <?php endforeach; ?>
+          </select>
+        </div>
+
+        <div style="display: flex; gap: 0.5rem;">
+          <button type="submit" class="btn btn-principal">Filtrer</button>
+          <?php if ($filtreActif): ?>
+            <a href="salles.php#liste-salles" class="btn btn-secondaire">Réinitialiser</a>
+          <?php endif; ?>
+        </div>
+      </form>
+
       <div class="grille-salles">
 
         <?php if (!$salles): ?>
-          <p class="texte-doux">Aucune salle n'est enregistrée pour le moment.</p>
+          <p class="texte-doux">
+          <?= $filtreActif ? 'Aucune salle ne correspond à votre recherche.' : "Aucune salle n'est enregistrée pour le moment." ?>
+          </p>
         <?php endif; ?>
 
         <?php foreach ($salles as $s): ?>

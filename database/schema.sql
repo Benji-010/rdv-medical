@@ -2,8 +2,6 @@ SET
     NAMES utf8mb4;
 
 -- Création de la Base des Données
-DROP DATABASE IF EXISTS clinique_rdv;
-
 CREATE DATABASE clinique_rdv CHARACTER
 SET
     utf8mb4 COLLATE utf8mb4_unicode_ci;
@@ -218,6 +216,21 @@ CREATE TABLE
         id_utilisateur INT NOT NULL AUTO_INCREMENT,
         utilisateur_login VARCHAR(50) NOT NULL,
         utilisateur_mot_de_passe VARCHAR(255) NOT NULL,
+        utilisateur_role VARCHAR(20) NOT NULL,
+        id_patient INT NULL,
         PRIMARY KEY (id_utilisateur),
-        UNIQUE (utilisateur_login)
+        UNIQUE (utilisateur_login),
+        UNIQUE (id_patient),
+        FOREIGN KEY (id_patient) REFERENCES patient (id_patient),
+        CHECK (utilisateur_role IN ('admin', 'patient')),
+        CHECK (
+            (
+                utilisateur_role = 'patient'
+                AND id_patient IS NOT NULL
+            )
+            OR (
+                utilisateur_role = 'admin'
+                AND id_patient IS NULL
+            )
+        )
     ) ENGINE = InnoDB;
